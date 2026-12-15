@@ -22,6 +22,8 @@ final class PanelModel: ObservableObject {
 /// The dropdown: the same four bars, wider, with the exact reading on the right.
 struct PanelView: View {
     @ObservedObject var model: PanelModel
+    /// Native controls can't be drawn offscreen, so `--render` swaps in a drawn checkbox.
+    var isOffscreen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,10 +46,19 @@ struct PanelView: View {
             Divider().overlay(.white.opacity(0.12))
 
             HStack {
-                Toggle("Launch at login", isOn: Binding(
-                    get: { model.launchAtLogin },
-                    set: { model.setLaunchAtLogin($0) }))
-                    .toggleStyle(.checkbox)
+                if isOffscreen {
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 3.5)
+                            .fill(.white.opacity(0.18))
+                            .frame(width: 14, height: 14)
+                        Text("Launch at login")
+                    }
+                } else {
+                    Toggle("Launch at login", isOn: Binding(
+                        get: { model.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }))
+                        .toggleStyle(.checkbox)
+                }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
                     .buttonStyle(.plain)
@@ -79,4 +90,23 @@ private struct BarView: View {
         .frame(height: 7)
         .clipShape(RoundedRectangle(cornerRadius: 1.5))
     }
+}
+
+/// Renders the dropdown offscreen to a PNG (used by `--render`).
+@MainActor
+func renderPanel(_ metrics: [Metric], to url: URL) throws {
+    let model = PanelModel()
+    model.metrics = metrics
+    let panel = PanelView(model: model, isOffscreen: true)
+        .background(Color(white: 0.14))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(10)
+        .background(Color(white: 0.11))
+        .environment(\.colorScheme, .dark)
+    let renderer = ImageRenderer(content: panel)
+    renderer.scale = 3
+    guard let cgImage = renderer.cgImage,
+          let data = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
+    else { return }
+    try data.write(to: url)
 }

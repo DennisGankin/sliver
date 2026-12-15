@@ -95,6 +95,12 @@ if let index = arguments.firstIndex(of: "--render"), arguments.count > index + 1
         try StatusImage.writePreview(live, dark: true, to: directory.appendingPathComponent("live-dark.png"))
         try StatusImage.writePreview(demo, dark: true, to: directory.appendingPathComponent("demo-dark.png"))
         try StatusImage.writePreview(demo, dark: false, to: directory.appendingPathComponent("demo-light.png"))
+
+        if #available(macOS 14, *) {
+            try MainActor.assumeIsolated {
+                try renderPanel(demo, to: directory.appendingPathComponent("panel-dark.png"))
+            }
+        }
     } catch {
         print("render failed: \(error)")
         exit(1)
